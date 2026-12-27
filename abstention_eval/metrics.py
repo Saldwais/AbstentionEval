@@ -1,6 +1,7 @@
 """Selective prediction metrics; no model service or external data required."""
 from __future__ import annotations
 
+from bisect import bisect_right
 import csv
 from dataclasses import dataclass
 import math
@@ -20,8 +21,8 @@ class Prediction:
         if (
             isinstance(self.confidence, bool)
             or not isinstance(self.confidence, (float, int))
-            or not math.isfinite(self.confidence)
             or not 0 <= self.confidence <= 1
+            or not math.isfinite(self.confidence)
         ):
             raise ValueError("confidence must be a finite probability in [0, 1]")
         if type(self.correct) is not bool:
@@ -64,8 +65,8 @@ def probability(value: float, name: str) -> float:
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
-        or not math.isfinite(value)
         or not 0 <= value <= 1
+        or not math.isfinite(value)
     ):
         raise ValueError(f"{name} must be a finite probability in [0, 1]")
     return float(value)
@@ -120,9 +121,11 @@ def reliability_bins(data: list[Prediction], bins: int) -> tuple[list[dict], flo
     counts = [0] * bins
     confs = [0.0] * bins
     hits = [0] * bins
+    edges = [i / bins for i in range(bins + 1)]
     for pred in data:
-        # Right-most boundary (1.0) belongs to last bin.
-        idx = min(bins - 1, int(pred.confidence * bins))
+        # Compare to the exact same floating-point edges emitted in the report.
+        # Multiplication can round a boundary (e.g. 0.58 * 50) down.
+        idx = min(bins - 1, bisect_right(edges, pred.confidence) - 1)
         counts[idx] += 1
         confs[idx] += pred.confidence
         hits[idx] += int(pred.correct)
@@ -134,8 +137,8 @@ def reliability_bins(data: list[Prediction], bins: int) -> tuple[list[dict], flo
         if count:
             ece += count / n * abs(confidence - accuracy)
         result.append({
-            "lower": idx / bins,
-            "upper": (idx + 1) / bins,
+            "lower": edges[idx],
+            "upper": edges[idx + 1],
             "count": count,
             "mean_confidence": confidence,
             "accuracy": accuracy,

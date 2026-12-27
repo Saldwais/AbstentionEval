@@ -81,7 +81,7 @@ report = evaluate(records, threshold=0.9)
 print(report["policy"]["point"])
 ```
 
-Risk–coverage is sorted by confidence (O(n log n)); reliability metrics use O(n + bins) work. Reports retain one point per distinct confidence, so high-cardinality datasets create longer JSON. All computations are offline on labeled records.
+Risk–coverage is sorted by confidence (O(n log n)); reliability metrics use O(n log bins + bins) work. Reports retain one point per distinct confidence, so high-cardinality datasets create longer JSON. All computations are offline on labeled records.
 
 ## Responsible evaluation
 

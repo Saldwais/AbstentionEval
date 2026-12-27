@@ -58,7 +58,7 @@ class InputTests(unittest.TestCase):
                 self.read(f"id,confidence,correct\na,{raw},1")
 
     def test_prediction_typechecks(self):
-        for invalid in (("x", True, True), ("x", 1, 1), ("x", "1", True), (" ", .2, False)):
+        for invalid in (("x", True, True), ("x", 1, 1), ("x", "1", True), (" ", .2, False), ("huge", 10**1000, True)):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 Prediction(*invalid)
 
@@ -81,7 +81,7 @@ class InputTests(unittest.TestCase):
 
     def test_invalid_probability_parameters(self):
         for param in ("threshold", "target_risk", "min_coverage"):
-            for value in (math.nan, math.inf, 1.1, -0.1, True, "0.5"):
+            for value in (math.nan, math.inf, 1.1, -0.1, True, "0.5", 10**1000):
                 with self.subTest(param=param, value=value), self.assertRaises(ValueError):
                     evaluate([p("a", 1, True)], **{param: value})
 
@@ -114,6 +114,30 @@ class MetricTests(unittest.TestCase):
     def test_boundary_goes_right(self):
         r = evaluate([p("a", .5, True), p("b", 1, False), p("c", 0, True)], bins=2)
         self.assertEqual([b["count"] for b in r["calibration_bins"]], [1, 2])
+
+    def test_decimal_edge_with_rounddown_multiplication(self):
+        r = evaluate([p("edge", .58, True), p("previous", .57, False)], bins=50)
+        self.assertEqual(r["calibration_bins"][28]["count"], 1)
+        self.assertEqual(r["calibration_bins"][29]["count"], 1)
+        self.assertAlmostEqual(r["ece"], (.42 + .57) / 2)
+
+    def test_adjacent_float_edges(self):
+        edge = 29 / 50
+        below = math.nextafter(edge, 0.0)
+        above = math.nextafter(edge, 1.0)
+        r = evaluate([p("below", below, True), p("edge", edge, True),
+                      p("above", above, False)], bins=50)
+        self.assertEqual(r["calibration_bins"][28]["count"], 1)
+        self.assertEqual(r["calibration_bins"][29]["count"], 2)
+        self.assertEqual(r["calibration_bins"][29]["lower"], edge)
+
+    def test_every_boundary_in_non_power_of_two_bins(self):
+        for count in (3, 7, 25, 50, 97, 1000):
+            with self.subTest(count=count):
+                data = [p(i, i / count, True) for i in range(count + 1)]
+                r = evaluate(data, bins=count)
+                self.assertEqual([b["count"] for b in r["calibration_bins"]],
+                                 [1] * (count - 1) + [2])
 
     def test_empty_bins_are_null(self):
         r = evaluate([p("a", 1, True)], bins=2)
