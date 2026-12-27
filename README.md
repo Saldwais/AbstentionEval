@@ -1,5 +1,7 @@
 # AbstentionEval
 
+![AbstentionEval marketing illustration](docs/marketing/project-cover.jpg)
+
 [![tests](https://github.com/Saldwais/AbstentionEval/actions/workflows/ci.yml/badge.svg)](https://github.com/Saldwais/AbstentionEval/actions/workflows/ci.yml)
 
 A small, dependency-free Python tool for measuring when a model should answer and when it should abstain. Rather than asking a model whether it is trustworthy, evaluate its confidence against known correctness labels and see how selective error and coverage change under different confidence thresholds.
