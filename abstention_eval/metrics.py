@@ -228,3 +228,67 @@ def evaluate(
             "Threshold selection on the same data is exploratory; use a held-out dataset with the fixed selected threshold.",
         ],
     }
+
+
+def evaluate_split(
+    tuning: Iterable[Prediction],
+    holdout: Iterable[Prediction],
+    *,
+    target_risk: float,
+    bins: int = 10,
+    min_coverage: float = 0.0,
+    conservative: bool = False,
+) -> dict:
+    """Tune on one labeled split, evaluate the frozen decision on another.
+
+    Canonical IDs must be unique and disjoint. This prevents accidental
+    reuse of identifiable rows, not semantic duplicates or contaminated data.
+    A failed tuning constraint freezes abstain-all on the holdout, even if
+    the holdout contains confidence=1.
+    """
+    tune = list(tuning)
+    test = list(holdout)
+    for name, data in (("tuning", tune), ("holdout", test)):
+        if not data or not all(isinstance(p, Prediction) for p in data):
+            raise ValueError(f"{name} must contain nonempty Prediction records")
+        if len({p.id.strip() for p in data}) != len(data):
+            raise ValueError(f"{name} contains duplicate canonical prediction ids")
+    if {p.id.strip() for p in tune} & {p.id.strip() for p in test}:
+        raise ValueError("tuning and holdout prediction ids overlap")
+    target_risk = probability(target_risk, "target_risk")
+    # Only the tuning labels enter threshold selection.
+    selection = evaluate(tune, bins=bins, target_risk=target_risk,
+                         min_coverage=min_coverage, conservative=conservative)
+    chosen = selection["policy"]["point"]["threshold"]
+    # None is the explicit abstain-all outcome, not a threshold of 1.0.
+    heldout_report = evaluate(test, bins=bins, threshold=chosen)
+    if chosen is None:
+        heldout_report["policy"] = {
+            "mode": "fixed_abstain_all",
+            "point": policy_point(None, 0, 0, len(test)),
+        }
+    point = heldout_report["policy"]["point"]
+    constraint_met = bool(
+        point["answered"]
+        and point["coverage"] >= min_coverage
+        and (point["risk_wilson95"][1] if conservative else point["risk"]) <= target_risk
+    )
+    return {
+        "schema_version": 1,
+        "mode": "tune_then_holdout",
+        "threshold_source": "tuning_only",
+        "selected_threshold": chosen,
+        "target_risk": target_risk,
+        "min_coverage": min_coverage,
+        "conservative": conservative,
+        "ids_disjoint": True,
+        "tuning_constraint_met": selection["policy"]["constraint_met"],
+        "holdout_constraint_met": constraint_met,
+        "tuning": selection,
+        "holdout": heldout_report,
+        "limitations": [
+            "IDs are checked for overlap after trimming whitespace; content independence and dataset contamination are not verified.",
+            "Holdout results are descriptive, not prospective guarantees. Do not re-tune using the holdout.",
+            "A failed tuning constraint freezes abstain-all; undefined selective risk remains null.",
+        ],
+    }

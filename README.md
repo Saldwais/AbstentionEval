@@ -22,6 +22,14 @@ python -m unittest discover -s tests -v
 
 Optional install from source: `python -m pip install .` (may download build dependencies); then use `abstention-eval` in place of `python -m abstention_eval`. The package is not published to PyPI.
 
+For a safer one-command tuning/holdout workflow, use v0.2's disjoint-ID check:
+
+```sh
+python -m abstention_eval examples/validation.csv --target-risk 0.1 --heldout examples/heldout.csv --output split.json
+```
+
+The new report includes both full reports, the threshold selected **only on the tuning CSV**, and separate descriptive tuning/holdout constraint flags. If tuning finds no qualifying policy, heldout is explicitly abstain-all (even for confidence 1); it never reselects a policy on holdout. IDs must be disjoint after whitespace trimming; this does not detect semantic near duplicates or dataset contamination. Old single-file commands and JSON schema remain unchanged.
+
 The included data is entirely synthetic, deliberately showing a generalization gap:
 
 | Dataset | Candidate predictions | Accuracy before abstention | Threshold | Answered | Risk among answered |
@@ -79,6 +87,9 @@ records = [
 ]
 report = evaluate(records, threshold=0.9)
 print(report["policy"]["point"])
+
+# Use evaluate_split(tuning_records, heldout_records, target_risk=0.10)
+# for disjoint-ID guarded tuning and frozen holdout evaluation.
 ```
 
 Risk–coverage is sorted by confidence (O(n log n)); reliability metrics use O(n log bins + bins) work. Reports retain one point per distinct confidence, so high-cardinality datasets create longer JSON. All computations are offline on labeled records.
