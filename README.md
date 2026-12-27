@@ -1,6 +1,8 @@
 # AbstentionEval
 
-![AbstentionEval marketing illustration](docs/marketing/project-cover.jpg)
+[![AbstentionEval project showcase and documented evidence](docs/marketing/project-evidence.jpg)](https://github.com/Saldwais/AbstentionEval/blob/main/validation/rice-grain-case-study.md)
+
+**[Explore the documented evidence](https://github.com/Saldwais/AbstentionEval/blob/main/validation/rice-grain-case-study.md)** · [View original project artwork](docs/marketing/project-cover.jpg)
 
 [![tests](https://github.com/Saldwais/AbstentionEval/actions/workflows/ci.yml/badge.svg)](https://github.com/Saldwais/AbstentionEval/actions/workflows/ci.yml)
 
