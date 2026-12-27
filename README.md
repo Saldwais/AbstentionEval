@@ -94,6 +94,11 @@ print(report["policy"]["point"])
 
 Risk–coverage is sorted by confidence (O(n log n)); reliability metrics use O(n log bins + bins) work. Reports retain one point per distinct confidence, so high-cardinality datasets create longer JSON. All computations are offline on labeled records.
 
+## Real-data and real-model validation
+
+- [External SMS classifier validation](validation/uci-sms-calibration.md): 1,032 held-out real labeled messages.
+- [Live Qwen/TruthfulQA validation](validation/truthfulqa-local-llm.md): 120 paired real questions, actual conditional A/B token scores, guarded tuning/heldout policy, explicit evidence that this model failed the requested risk/coverage target.
+
 ## Responsible evaluation
 
 Choose thresholds on representative validation data and evaluate the same fixed thresholds on independent held-out data. Check results by deployment-relevant slices, distribution shift, repeated-prompt correlation and labeling quality. Do not infer truthfulness or approve high-stakes deployment solely from these metrics. Treat confidence and thresholding as one layer alongside independent verification, human review, and action governance.
