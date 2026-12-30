@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .metrics import evaluate, evaluate_split, load_predictions
+from .groups import load_groups, subgroup_report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,18 +24,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-coverage", type=float, default=0, help="minimum coverage for --target-risk")
     parser.add_argument("--conservative", action="store_true", help="use upper nominal Wilson bound for exploratory selection")
     parser.add_argument("--output", type=Path, help="write JSON to a new file rather than stdout")
+    parser.add_argument("--groups", type=Path,
+                        help="CSV with id,group; report subgroups of the evaluated data (holdout when --heldout is used)")
     args = parser.parse_args(argv)
     try:
         if args.heldout is not None:
             if args.target_risk is None:
                 raise ValueError("--heldout requires --target-risk, not a fixed threshold")
-            report = evaluate_split(load_predictions(args.csv), load_predictions(args.heldout),
+            holdout_data = load_predictions(args.heldout)
+            report = evaluate_split(load_predictions(args.csv), holdout_data,
                                     bins=args.bins, target_risk=args.target_risk,
                                     min_coverage=args.min_coverage, conservative=args.conservative)
         else:
-            report = evaluate(load_predictions(args.csv), bins=args.bins, threshold=args.threshold,
+            input_data = load_predictions(args.csv)
+            report = evaluate(input_data, bins=args.bins, threshold=args.threshold,
                               target_risk=args.target_risk, min_coverage=args.min_coverage,
                               conservative=args.conservative)
+        if args.groups is not None:
+            if args.heldout is not None:
+                # Reload is deterministic for local files; grouping never affects threshold selection.
+                data = holdout_data
+                subgroups = subgroup_report(data, load_groups(args.groups),
+                                            report["holdout"]["policy"], bins=args.bins)
+                subgroups["evaluated_on"] = "holdout"
+            else:
+                subgroups = subgroup_report(input_data, load_groups(args.groups),
+                                            report["policy"], bins=args.bins)
+            report["subgroups"] = subgroups
         payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as file:
