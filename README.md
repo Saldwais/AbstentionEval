@@ -110,3 +110,23 @@ Choose thresholds on representative validation data and evaluate the same fixed 
 ## License
 
 MIT. Created by Saleh Aldwais. Original code; examples are synthetic and not real model-provider benchmarks.
+
+## Subgroup evaluation
+
+Supply a separate mapping file to see whether aggregate calibration hides differences between languages, datasets, or other labeled groups. No mapping needs to change the original prediction CSV.
+
+```csv
+id,group
+example-1,ar
+example-2,en
+```
+
+```sh
+python -m abstention_eval examples/validation.csv --target-risk 0.1 --heldout examples/heldout.csv --groups groups.csv
+```
+
+Without `--heldout`, the mapping must contain exactly the IDs in the input CSV. With `--heldout`, it must contain exactly the held-out IDs. Each group uses the same global threshold; subgroup labels never tune that threshold. Missing, duplicate, and unexpected IDs are errors.
+
+## Latest verification
+
+On December 30, 2026, `python3 -m unittest discover -s tests -v`: **67/67 tests passed**. See [verification results](validation/2026-12-30-development.md). Subgroup results are descriptive and do not guarantee performance on new data.
